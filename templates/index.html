@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reconnaissance Automation Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-shield-halved brand-icon"></i>
+                <h2>RECON<span>HUB</span></h2>
+            </div>
+            <nav class="nav-menu">
+                <a href="#dashboard" class="nav-item active" data-tab="dashboard">
+                    <i class="fa-solid fa-chart-line"></i> Dashboard
+                </a>
+                <a href="#dns" class="nav-item" data-tab="dns">
+                    <i class="fa-solid fa-network-wired"></i> DNS Lookup
+                </a>
+                <a href="#ports" class="nav-item" data-tab="ports">
+                    <i class="fa-solid fa-server"></i> Port Scanner
+                </a>
+                <a href="#os" class="nav-item" data-tab="os">
+                    <i class="fa-solid fa-microchip"></i> OS Fingerprint
+                </a>
+                <a href="#raw" class="nav-item" data-tab="raw">
+                    <i class="fa-solid fa-terminal"></i> Raw Terminal
+                </a>
+                <a href="#history" class="nav-item" data-tab="history" id="history-tab-btn">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Scan History
+                </a>
+            </nav>
+            <div class="system-status-card">
+                <div class="status-indicator" id="sys-status-indicator"></div>
+                <div class="status-info">
+                    <span class="status-title">Nmap Engine</span>
+                    <span class="status-sub" id="sys-status-text">Checking...</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="search-section">
+                    <div class="input-group">
+                        <i class="fa-solid fa-crosshairs input-icon"></i>
+                        <input type="text" id="target-input" placeholder="Enter Target Domain or IPv4 Address (e.g. scanme.nmap.org)...">
+                    </div>
+                    <div class="scan-options">
+                        <select id="scan-preset">
+                            <option value="default">Default (-Pn -sV)</option>
+                            <option value="quick">Quick Scan (-Pn -F -sV)</option>
+                            <option value="comprehensive">Comprehensive (-A -O -Pn)</option>
+                            <option value="udp">UDP Top Ports (-sU)</option>
+                            <option value="vulnerability">NSE Vuln Scan (--script vuln)</option>
+                        </select>
+                        <button id="btn-execute" class="btn-primary">
+                            <i class="fa-solid fa-bolt"></i> Execute Recon
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Scanning Progress Bar overlay -->
+            <div id="progress-container" class="progress-container hidden">
+                <div class="progress-bar-wrapper">
+                    <div id="progress-bar" class="progress-bar"></div>
+                </div>
+                <p id="progress-status-text">Initializing target discovery and DNS queries...</p>
+            </div>
+
+            <!-- Content Area Sections -->
+            <div class="dashboard-grid">
+                <!-- Target Metadata Card -->
+                <section class="card metadata-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-circle-info"></i> Target Metadata</h3>
+                        <span class="badge" id="meta-status">Idle</span>
+                    </div>
+                    <div class="card-body grid-2">
+                        <div class="meta-item">
+                            <span class="meta-label">Hostname</span>
+                            <span class="meta-val" id="meta-hostname">--</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Resolved IP</span>
+                            <span class="meta-val" id="meta-ip">--</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Reverse DNS</span>
+                            <span class="meta-val" id="meta-rdns">--</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Latency / Status</span>
+                            <span class="meta-val" id="meta-latency">--</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Export Reports Toolbar -->
+                <section class="card export-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-file-export"></i> Export Assessment Reports</h3>
+                    </div>
+                    <div class="card-body export-buttons">
+                        <button class="btn-export" data-type="pdf"><i class="fa-solid fa-file-pdf"></i> Download PDF</button>
+                        <button class="btn-export" data-type="html"><i class="fa-solid fa-file-code"></i> Download HTML</button>
+                        <button class="btn-export" data-type="json"><i class="fa-solid fa-code"></i> Download JSON</button>
+                        <button class="btn-export" data-type="xml"><i class="fa-solid fa-file-lines"></i> Download XML</button>
+                    </div>
+                </section>
+
+                <!-- DNS Lookup Section -->
+                <section id="dns-section" class="card full-width">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-network-wired"></i> DNS Enumeration</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Record Type</th>
+                                        <th>Resolved Values</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dns-table-body">
+                                    <tr><td colspan="2" class="text-center">No scan executed yet.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Ports & Services Section -->
+                <section id="ports-section" class="card full-width">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-server"></i> Discovered Ports & Services</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Port</th>
+                                        <th>Protocol</th>
+                                        <th>State</th>
+                                        <th>Service</th>
+                                        <th>Product / Version</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ports-table-body">
+                                    <tr><td colspan="5" class="text-center">No open ports detected.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- OS Fingerprint & NSE Section -->
+                <section id="os-section" class="card full-width">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-microchip"></i> OS Detection & Script Results</h3>
+                    </div>
+                    <div class="card-body grid-2">
+                        <div>
+                            <h4>Matched OS Profile</h4>
+                            <ul class="styled-list" id="os-list">
+                                <li>No OS data available.</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4>NSE Script Outputs</h4>
+                            <div class="terminal-box small" id="nse-box">No script results.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Raw Terminal Section -->
+                <section id="raw-section" class="card full-width">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-terminal"></i> Raw Nmap Command Output</h3>
+                    </div>
+                    <div class="card-body">
+                        <pre class="terminal-box" id="raw-output">Ready for operation...</pre>
+                    </div>
+                </section>
+
+                <!-- History Modal / Section -->
+                <section id="history-section" class="card full-width">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-clock-rotate-left"></i> Previous Scan Runs</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Scan ID</th>
+                                        <th>Target</th>
+                                        <th>Resolved IP</th>
+                                        <th>Timestamp</th>
+                                        <th>Scan Preset</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-table-body">
+                                    <tr><td colspan="6" class="text-center">Loading scan history...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
