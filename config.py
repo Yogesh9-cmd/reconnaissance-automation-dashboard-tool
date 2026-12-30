@@ -10,25 +10,28 @@ Description: Defines global configuration settings, environment paths,
 
 import os
 import platform
+import tempfile
 
 class Config:
     """
     Centralized configuration settings for the Recon Dashboard application.
     """
-    # Flask Server Settings
-    SECRET_KEY = os.environ.get('SECRET_KEY') or 'recon_dashboard_secure_key_2026'
-    DEBUG = True
-    HOST = '127.0.0.1'
-    PORT = 5000
-
     # System & Platform Information
     OS_PLATFORM = platform.system()
     IS_WINDOWS = OS_PLATFORM == 'Windows'
+    IS_VERCEL = bool(os.environ.get('VERCEL') or os.environ.get('VERCEL_ENV'))
+
+    # Flask Server Settings
+    SECRET_KEY = os.environ.get('SECRET_KEY') or 'recon_dashboard_secure_key_2026'
+    DEBUG = os.environ.get('FLASK_DEBUG', '0' if IS_VERCEL else '1').lower() in ('1', 'true', 'yes')
+    HOST = '127.0.0.1'
+    PORT = 5000
 
     # Project Directory Structure
     BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-    SCANS_DIR = os.path.join(BASE_DIR, 'scans')
-    EXPORTS_DIR = os.path.join(BASE_DIR, 'exports')
+    BUNDLED_SCANS_DIR = os.path.join(BASE_DIR, 'scans')
+    SCANS_DIR = os.path.join(tempfile.gettempdir(), 'recon_scans') if IS_VERCEL else BUNDLED_SCANS_DIR
+    EXPORTS_DIR = os.path.join(tempfile.gettempdir(), 'recon_exports') if IS_VERCEL else os.path.join(BASE_DIR, 'exports')
     STATIC_DIR = os.path.join(BASE_DIR, 'static')
     TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 

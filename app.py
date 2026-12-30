@@ -30,9 +30,12 @@ from report_generator import ReportGeneratorEngine
 app = Flask(__name__)
 app.config.from_object(Config)
 
-# Ensure required runtime directories exist
-os.makedirs(Config.SCANS_DIR, exist_ok=True)
-os.makedirs(Config.EXPORTS_DIR, exist_ok=True)
+# Ensure required runtime directories exist (skip if filesystem is read-only)
+for _dir in (Config.SCANS_DIR, Config.EXPORTS_DIR):
+    try:
+        os.makedirs(_dir, exist_ok=True)
+    except OSError:
+        pass
 
 # In-memory status tracker for active/ongoing scan operations
 ACTIVE_SCANS = {}
@@ -132,20 +135,29 @@ def get_history():
     Retrieves all previously recorded scan reports from the local scans directory.
     """
     history_list = []
+    seen_files = set()
+    scan_dirs = [Config.SCANS_DIR]
+    if Config.BUNDLED_SCANS_DIR != Config.SCANS_DIR:
+        scan_dirs.append(Config.BUNDLED_SCANS_DIR)
+
     try:
-        for file in os.listdir(Config.SCANS_DIR):
-            if file.endswith('.json'):
-                filepath = os.path.join(Config.SCANS_DIR, file)
-                content = load_json_data(filepath)
-                if content:
-                    history_list.append({
-                        "scan_id": content.get("scan_id"),
-                        "target": content.get("target"),
-                        "resolved_ip": content.get("resolved_ip"),
-                        "timestamp": content.get("timestamp"),
-                        "scan_type": content.get("scan_type"),
-                        "file_name": file
-                    })
+        for scan_dir in scan_dirs:
+            if not os.path.isdir(scan_dir):
+                continue
+            for file in os.listdir(scan_dir):
+                if file.endswith('.json') and file not in seen_files:
+                    seen_files.add(file)
+                    filepath = os.path.join(scan_dir, file)
+                    content = load_json_data(filepath)
+                    if content:
+                        history_list.append({
+                            "scan_id": content.get("scan_id"),
+                            "target": content.get("target"),
+                            "resolved_ip": content.get("resolved_ip"),
+                            "timestamp": content.get("timestamp"),
+                            "scan_type": content.get("scan_type"),
+                            "file_name": file
+                        })
 
         # Sort history by most recent first
         history_list.sort(key=lambda x: x.get('timestamp', ''), reverse=True)
@@ -160,12 +172,19 @@ def get_history_item(scan_id):
     """
     Fetches detailed results for a specific historical scan by ID.
     """
+    scan_dirs = [Config.SCANS_DIR]
+    if Config.BUNDLED_SCANS_DIR != Config.SCANS_DIR:
+        scan_dirs.append(Config.BUNDLED_SCANS_DIR)
+
     try:
-        for file in os.listdir(Config.SCANS_DIR):
-            if scan_id in file and file.endswith('.json'):
-                filepath = os.path.join(Config.SCANS_DIR, file)
-                data = load_json_data(filepath)
-                return jsonify({"status": "success", "data": data}), 200
+        for scan_dir in scan_dirs:
+            if not os.path.isdir(scan_dir):
+                continue
+            for file in os.listdir(scan_dir):
+                if scan_id in file and file.endswith('.json'):
+                    filepath = os.path.join(scan_dir, file)
+                    data = load_json_data(filepath)
+                    return jsonify({"status": "success", "data": data}), 200
 
         return jsonify({"status": "error", "message": "Scan record not found."}), 404
 

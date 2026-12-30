@@ -23,12 +23,18 @@ class NetworkScannerEngine:
     def __init__(self):
         """
         Initializes the PortScanner instance and binds custom Nmap paths if running on Windows.
+        Handles environments where the Nmap binary is not installed (e.g., serverless hosts).
         """
-        nmap_path = Config.get_nmap_path()
-        if nmap_path:
-            self.scanner = nmap.PortScanner(nmap_search_path=(nmap_path,))
-        else:
-            self.scanner = nmap.PortScanner()
+        self.scanner = None
+        self.init_error = None
+        try:
+            nmap_path = Config.get_nmap_path()
+            if nmap_path:
+                self.scanner = nmap.PortScanner(nmap_search_path=(nmap_path,))
+            else:
+                self.scanner = nmap.PortScanner()
+        except (nmap.PortScannerError, OSError) as err:
+            self.init_error = str(err)
 
     def verify_nmap_installation(self):
         """
@@ -37,6 +43,8 @@ class NetworkScannerEngine:
         Returns:
             tuple: (is_installed (bool), version_info (str))
         """
+        if self.scanner is None:
+            return False, self.init_error or "Nmap binary not found or not in PATH."
         try:
             version_data = self.scanner.nmap_version()
             version_str = f"{version_data[0]}.{version_data[1]}"
@@ -74,6 +82,12 @@ class NetworkScannerEngine:
             "raw_output": "",
             "scan_duration": 0
         }
+
+        if self.scanner is None:
+            scan_payload["raw_output"] = (
+                f"Nmap binary unavailable: {self.init_error or 'not found in PATH.'}"
+            )
+            return self._fallback_socket_scan(target, scan_payload)
 
         try:
             # Execute Nmap Scan

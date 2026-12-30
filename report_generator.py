@@ -35,6 +35,7 @@ class ReportGeneratorEngine:
         self.scan_id = scan_data.get("scan_id", "000000")
         self.target = scan_data.get("target", "unknown")
         self.base_filename = f"report_{self.scan_id}_{sanitize_filename(self.target)}"
+        os.makedirs(Config.EXPORTS_DIR, exist_ok=True)
 
     def export_pdf(self):
         """
